@@ -1,4 +1,5 @@
 import { SkillLevel, DayLog } from './types';
+import { parseDateKey } from './dates';
 
 interface ProgressionContext {
   skill: SkillLevel;
@@ -33,7 +34,7 @@ function getRecentCompletionRate(history: { completed: boolean }[], days: number
 function getWeekNumber(logs: DayLog[]): number {
   if (logs.length === 0) return 1;
   const dates = logs.map(l => l.date).sort();
-  const first = new Date(dates[0]);
+  const first = parseDateKey(dates[0]);
   const now = new Date();
   const diffMs = now.getTime() - first.getTime();
   return Math.max(1, Math.ceil(diffMs / (7 * 24 * 60 * 60 * 1000)));

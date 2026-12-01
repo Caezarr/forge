@@ -1,4 +1,5 @@
 import { UserProfile, DayLog } from './types';
+import { dateKey, weekdayOf } from './dates';
 
 interface PatternInsight {
   type: 'skip_day' | 'never_done' | 'always_done' | 'weekend_dip' | 'streak_break' | 'consistency_gap';
@@ -22,7 +23,7 @@ function getLogsInRange(profile: UserProfile, daysBack: number): DayLog[] {
   const start = new Date();
   start.setDate(end.getDate() - daysBack);
   return Object.values(profile.logs)
-    .filter(l => l.date >= start.toISOString().slice(0, 10) && l.date <= end.toISOString().slice(0, 10))
+    .filter(l => l.date >= dateKey(start) && l.date <= dateKey(end))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
@@ -36,7 +37,7 @@ export function detectPatterns(profile: UserProfile): PatternInsight[] {
   // Detect which days are weakest
   const dayScores: Record<number, number[]> = {};
   for (const log of logs30) {
-    const day = new Date(log.date).getDay();
+    const day = weekdayOf(log.date);
     if (!dayScores[day]) dayScores[day] = [];
     dayScores[day].push(log.monkScore);
   }
@@ -54,11 +55,11 @@ export function detectPatterns(profile: UserProfile): PatternInsight[] {
 
   // Weekend dip
   const weekdayScores = logs30.filter(l => {
-    const d = new Date(l.date).getDay();
+    const d = weekdayOf(l.date);
     return d >= 1 && d <= 5;
   }).map(l => l.monkScore);
   const weekendScores = logs30.filter(l => {
-    const d = new Date(l.date).getDay();
+    const d = weekdayOf(l.date);
     return d === 0 || d === 6;
   }).map(l => l.monkScore);
 
@@ -123,7 +124,7 @@ export function getWeekComparison(profile: UserProfile): WeekComparison[] {
   const lastWeekEnd = new Date();
   lastWeekEnd.setDate(lastWeekEnd.getDate() - 7);
   const lastWeekLogs = Object.values(profile.logs)
-    .filter(l => l.date >= lastWeekStart.toISOString().slice(0, 10) && l.date < lastWeekEnd.toISOString().slice(0, 10));
+    .filter(l => l.date >= dateKey(lastWeekStart) && l.date < dateKey(lastWeekEnd));
 
   function avg(logs: DayLog[], fn: (l: DayLog) => number): number {
     if (logs.length === 0) return 0;
@@ -186,7 +187,7 @@ export function getDailyBreakdown(profile: UserProfile, days: number = 7): {
   for (let i = days - 1; i >= 0; i--) {
     const date = new Date(d);
     date.setDate(date.getDate() - i);
-    const key = date.toISOString().slice(0, 10);
+    const key = dateKey(date);
     const log = profile.logs[key];
     const dayName = SHORT_DAYS[date.getDay()];
 
