@@ -7,7 +7,7 @@ import {
   RitualMode,
   UserProfile,
 } from './types';
-import { todayKey } from './dates';
+import { addDays, todayKey } from './dates';
 
 export interface ReadinessInput {
   sleep: number;
@@ -321,13 +321,12 @@ export function getMorningStats(profile: UserProfile) {
   const missedKind = mostMissedKind(profile);
 
   let streak = 0;
-  const cursor = new Date();
+  let key = todayKey();
   while (true) {
-    const key = cursor.toISOString().slice(0, 10);
     const log = profile.morningLogs?.[key];
     if (log?.completedAt || (log?.quality || 0) >= 80) {
       streak++;
-      cursor.setDate(cursor.getDate() - 1);
+      key = addDays(key, -1);
     } else {
       break;
     }
