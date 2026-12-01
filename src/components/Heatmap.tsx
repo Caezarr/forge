@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { DayLog } from '@/lib/domain/types';
+import { parseDateKey } from '@/lib/domain/dates';
 
 interface HeatmapProps {
   data: { date: string; score: number }[];
@@ -11,7 +12,7 @@ interface HeatmapProps {
 }
 
 function DayDetail({ date, log, onClose }: { date: string; log?: DayLog; onClose: () => void }) {
-  const d = new Date(date);
+  const d = parseDateKey(date);
   const dayName = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
   const monthDay = `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`;
 

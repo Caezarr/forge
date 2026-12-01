@@ -1,4 +1,5 @@
 import { UserProfile } from './types';
+import { dateKey } from './dates';
 
 export function getConsistencyData(profile: UserProfile): { date: string; score: number }[] {
   const data: { date: string; score: number }[] = [];
@@ -8,7 +9,7 @@ export function getConsistencyData(profile: UserProfile): { date: string; score:
 
   const d = new Date(start);
   while (d <= end) {
-    const key = d.toISOString().slice(0, 10);
+    const key = dateKey(d);
     const log = profile.logs[key];
     data.push({ date: key, score: log ? log.monkScore : 0 });
     d.setDate(d.getDate() + 1);
@@ -30,7 +31,7 @@ export function getWeeklyStats(profile: UserProfile) {
 
   const d = new Date(start);
   while (d <= end) {
-    const key = d.toISOString().slice(0, 10);
+    const key = dateKey(d);
     const log = profile.logs[key];
     if (log) {
       days++;

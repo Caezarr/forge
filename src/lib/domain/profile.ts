@@ -1,7 +1,7 @@
 import { v4 as uuid } from 'uuid';
 import { UserProfile, DayLog, OnboardingData, SkillLevel, QuestTemplate, MorningRitualLog } from './types';
 import { defaultMorningRitual } from './morning';
-import { todayKey } from './dates';
+import { addDays, todayKey } from './dates';
 import { computeDayScores } from './scoring';
 import { generateDefaultTemplates, generateQuests, generateQuestsFromTemplates, migrateSkill } from './quests';
 
@@ -100,13 +100,12 @@ export function toggleQuest(profile: UserProfile, questId: string): UserProfile 
   profile.currentDay = days.length;
 
   let streak = 0;
-  const d = new Date();
+  let key = todayKey();
   while (true) {
-    const key = d.toISOString().slice(0, 10);
     const dayLog = profile.logs[key];
     if (dayLog && dayLog.monkScore >= 50) {
       streak++;
-      d.setDate(d.getDate() - 1);
+      key = addDays(key, -1);
     } else {
       break;
     }
