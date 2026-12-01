@@ -1,5 +1,7 @@
 'use client';
 
+import { todayKey } from '@/lib/domain/dates';
+
 const NOTIF_SETTINGS_KEY = 'forge_notification_settings';
 
 export interface NotificationSettings {
@@ -73,7 +75,7 @@ function scheduleLocalNotifications(settings: NotificationSettings) {
   if (!settings.enabled || Notification.permission !== 'granted') return;
 
   const now = new Date();
-  const today = now.toISOString().slice(0, 10);
+  const today = todayKey();
 
   function scheduleAt(timeStr: string, title: string, body: string) {
     const target = new Date(today + 'T' + timeStr + ':00');
