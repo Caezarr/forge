@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { UserProfile, Quest, LIFE_DOMAINS, LifeDomainId } from '@/lib/domain/types';
 import { getTodayLog } from '@/lib/domain/profile';
+import { dateKey, weekdayOf } from '@/lib/domain/dates';
 import { hapticLight, hapticSuccess } from '@/lib/platform/haptics';
 
 interface Props {
@@ -18,7 +19,7 @@ function getLast7Days(profile: UserProfile): { date: string; score: number; xp: 
   for (let i = 6; i >= 0; i--) {
     const date = new Date(d);
     date.setDate(date.getDate() - i);
-    const key = date.toISOString().slice(0, 10);
+    const key = dateKey(date);
     const log = profile.logs[key];
     result.push({ date: key, score: log?.monkScore || 0, xp: log?.xpEarned || 0 });
   }
@@ -34,7 +35,7 @@ function getWeekComparison(profile: UserProfile): { label: string; now: number; 
   for (let i = 0; i < 14; i++) {
     const date = new Date(d);
     date.setDate(date.getDate() - i);
-    const key = date.toISOString().slice(0, 10);
+    const key = dateKey(date);
     const log = profile.logs[key];
     if (!log) continue;
     const bucket = i < 7 ? thisWeek : lastWeek;
@@ -115,7 +116,7 @@ function WeekChart({ data }: { data: { date: string; score: number }[] }) {
         {data.map((d, i) => {
           const h = Math.max(4, (d.score / max) * 100);
           const isToday = i === data.length - 1;
-          const dayIdx = new Date(d.date).getDay();
+          const dayIdx = weekdayOf(d.date);
           return (
             <div key={d.date} className="flex-1 flex flex-col items-center gap-1">
               <div className="w-full flex flex-col justify-end" style={{ height: '60px' }}>
