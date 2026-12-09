@@ -20,7 +20,7 @@
     "@auth/drizzle-adapter": "^1.11.3",
     "@libsql/client": "^0.18.0",
     "drizzle-orm": "^0.45.4",
-    "next": "16.4.6",
+    "next": "16.5.0",
     "next-auth": "^5.0.0-beta.32",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -33,7 +33,7 @@
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
-    "eslint-config-next": "16.4.6",
+    "eslint-config-next": "16.5.0",
     "tailwindcss": "^4",
     "typescript": "~6.0.3",
     "vitest": "^3.2.7"
