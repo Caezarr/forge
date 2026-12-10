@@ -52,4 +52,43 @@ describe('computeTarget', () => {
     expect(res.target).toBe(17); // round(20 * 0.85)
     expect(res.hint).toMatch(/Plateau/);
   });
+
+  it('matches generated Push-ups labels, not only labels that contain the skill id', () => {
+    const push = skill();
+    const { label, target } = computeTarget({ skill: push, logs: [], currentWeek: 1 });
+    expect(label).toBe('Push-ups — 11 reps');
+
+    const logs = ['2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07', '2026-03-08', '2026-03-09', '2026-03-10']
+      .map(d => ({
+        id: d, date: d, monkScore: 0, xpEarned: 0, cleanMultiplier: 1, bodyIntegrity: 100, focusIntegrity: 100, recoveryScore: 100,
+        quests: [quest({ label, done: true, target, templateId: 'tmpl-uuid-not-the-skill-id' })],
+      }));
+
+    const res = computeTarget({ skill: push, logs, currentWeek: 1 });
+    expect(res.target).toBe(13);
+  });
+
+  it('does not suggest walk-run after a completed week of generated run labels', () => {
+    const running = skill({
+      id: 'running',
+      name: 'Running',
+      type: 'duration',
+      category: 'cardio',
+      unit: 'min',
+      currentLevel: 12,
+      goal: 14,
+      estimatedVMA: 12,
+    });
+    const { label, target } = computeTarget({ skill: running, logs: [], currentWeek: 1 });
+    expect(label).toMatch(/^Run 30'/);
+
+    const logs = ['2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07', '2026-03-08', '2026-03-09', '2026-03-10']
+      .map(d => ({
+        id: d, date: d, monkScore: 0, xpEarned: 0, cleanMultiplier: 1, bodyIntegrity: 100, focusIntegrity: 100, recoveryScore: 100,
+        quests: [quest({ label, done: true, target, templateId: 'tmpl-uuid-not-the-skill-id' })],
+      }));
+
+    const res = computeTarget({ skill: running, logs, currentWeek: 1 });
+    expect(res.hint).toBeUndefined();
+  });
 });
