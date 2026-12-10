@@ -1,4 +1,4 @@
-import { SkillLevel, DayLog } from './types';
+import { SkillLevel, DayLog, Quest } from './types';
 import { parseDateKey } from './dates';
 
 interface ProgressionContext {
@@ -7,13 +7,40 @@ interface ProgressionContext {
   currentWeek: number;
 }
 
-function getSkillHistory(skillId: string, logs: DayLog[]): { date: string; completed: boolean; target: number }[] {
+function compact(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+function firstToken(s: string): string {
+  return compact(s).match(/[a-z]+/)?.[0] || '';
+}
+
+/** Match a logged quest to a skill by id, name, or generated label ("Push-ups — 11 reps", "Run 30'"). */
+function questMatchesSkill(quest: Quest, skill: SkillLevel): boolean {
+  const id = skill.id.toLowerCase();
+  const name = skill.name.toLowerCase();
+  const label = quest.label.toLowerCase();
+  const templateId = quest.templateId?.toLowerCase() ?? '';
+
+  if (templateId === id || (templateId && templateId.includes(id))) return true;
+  if (label.includes(id) || label.includes(name)) return true;
+
+  const compactLabel = compact(quest.label);
+  const compactId = compact(skill.id);
+  const compactName = compact(skill.name);
+  if (compactId && compactLabel.includes(compactId)) return true;
+  if (compactName && compactLabel.includes(compactName)) return true;
+
+  const nameToken = firstToken(skill.name);
+  const labelToken = firstToken(quest.label);
+  return nameToken.length >= 3 && labelToken.length >= 3 &&
+    (nameToken.startsWith(labelToken) || labelToken.startsWith(nameToken));
+}
+
+function getSkillHistory(skill: SkillLevel, logs: DayLog[]): { date: string; completed: boolean; target: number }[] {
   const history: { date: string; completed: boolean; target: number }[] = [];
   for (const log of logs) {
-    const quest = log.quests.find(q =>
-      q.templateId?.includes(skillId) ||
-      q.label.toLowerCase().includes(skillId.toLowerCase())
-    );
+    const quest = log.quests.find(q => questMatchesSkill(q, skill));
     if (quest) {
       history.push({
         date: log.date,
@@ -58,7 +85,7 @@ function detectPlateau(history: { completed: boolean; target: number }[]): boole
 
 export function computeTarget(ctx: ProgressionContext): { target: number; label: string; hint?: string } {
   const { skill, logs } = ctx;
-  const history = getSkillHistory(skill.id, logs);
+  const history = getSkillHistory(skill, logs);
   const weekNum = getWeekNumber(logs);
   const current = skill.currentLevel;
   const goal = skill.goal;
