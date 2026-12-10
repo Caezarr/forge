@@ -18,10 +18,12 @@ interface WeekComparison {
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-function getLogsInRange(profile: UserProfile, daysBack: number): DayLog[] {
+/** Inclusive local-calendar window of `days` days, ending `offsetDays` before today. */
+function getLogsInRange(profile: UserProfile, days: number, offsetDays = 0): DayLog[] {
   const end = new Date();
-  const start = new Date();
-  start.setDate(end.getDate() - daysBack);
+  end.setDate(end.getDate() - offsetDays);
+  const start = new Date(end);
+  start.setDate(end.getDate() - (days - 1));
   return Object.values(profile.logs)
     .filter(l => l.date >= dateKey(start) && l.date <= dateKey(end))
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -119,12 +121,7 @@ export function detectPatterns(profile: UserProfile): PatternInsight[] {
 
 export function getWeekComparison(profile: UserProfile): WeekComparison[] {
   const thisWeekLogs = getLogsInRange(profile, 7);
-  const lastWeekStart = new Date();
-  lastWeekStart.setDate(lastWeekStart.getDate() - 14);
-  const lastWeekEnd = new Date();
-  lastWeekEnd.setDate(lastWeekEnd.getDate() - 7);
-  const lastWeekLogs = Object.values(profile.logs)
-    .filter(l => l.date >= dateKey(lastWeekStart) && l.date < dateKey(lastWeekEnd));
+  const lastWeekLogs = getLogsInRange(profile, 7, 7);
 
   function avg(logs: DayLog[], fn: (l: DayLog) => number): number {
     if (logs.length === 0) return 0;
