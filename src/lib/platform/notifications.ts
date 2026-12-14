@@ -1,5 +1,7 @@
 'use client';
 
+import { todayKey } from '@/lib/domain/dates';
+
 const NOTIF_SETTINGS_KEY = 'forge_notification_settings';
 
 export interface NotificationSettings {
@@ -42,6 +44,12 @@ export function nextReminderAt(now: Date, timeStr: unknown): Date | null {
   target.setHours(parsed.hours, parsed.minutes, parsed.seconds, 0);
   if (target <= now) target.setDate(target.getDate() + 1);
   return target;
+}
+
+/** Inactivity ping fires only when today has no completed quest yet. */
+export function shouldFireInactivityReminder(quests: { done?: boolean }[] | undefined): boolean {
+  if (!quests || quests.length === 0) return true;
+  return !quests.some((quest) => quest.done);
 }
 
 export function mergeNotificationSettings(raw: unknown): NotificationSettings {
@@ -112,13 +120,25 @@ function scheduleLocalNotifications(settings: NotificationSettings) {
 
   const now = new Date();
 
-  function scheduleAt(timeStr: string, title: string, body: string) {
+  function todayQuests(): { done?: boolean }[] | undefined {
+    try {
+      const raw = localStorage.getItem('forge_profile');
+      if (!raw) return undefined;
+      const parsed = JSON.parse(raw) as { logs?: Record<string, { quests?: { done?: boolean }[] }> };
+      return parsed?.logs?.[todayKey()]?.quests;
+    } catch {
+      return undefined;
+    }
+  }
+
+  function scheduleAt(timeStr: string, title: string, body: string, skip?: () => boolean) {
     const target = nextReminderAt(now, timeStr);
     if (!target) return;
     const delay = target.getTime() - now.getTime();
     if (delay < 0 || delay > 48 * 60 * 60 * 1000) return;
 
     const timer = setTimeout(() => {
+      if (skip?.()) return;
       if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
         navigator.serviceWorker.ready.then((reg) => {
           reg.showNotification(title, {
@@ -142,7 +162,12 @@ function scheduleLocalNotifications(settings: NotificationSettings) {
     scheduleAt(settings.eveningTime, 'FORGE · Clean Check', 'Time to mark your clean quests before bed.');
   }
   if (settings.inactivityReminder) {
-    scheduleAt(settings.inactivityTime, 'FORGE', 'No quests completed today yet. Start now.');
+    scheduleAt(
+      settings.inactivityTime,
+      'FORGE',
+      'No quests completed today yet. Start now.',
+      () => !shouldFireInactivityReminder(todayQuests()),
+    );
   }
 }
 

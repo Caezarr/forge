@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mergeNotificationSettings, nextReminderAt, parseClockTime } from '@/lib/platform/notifications';
+import { mergeNotificationSettings, nextReminderAt, parseClockTime, shouldFireInactivityReminder } from '@/lib/platform/notifications';
 
 describe('notification clock times', () => {
   beforeEach(() => {
@@ -35,5 +35,14 @@ describe('notification clock times', () => {
     expect(settings.enabled).toBe(true);
     expect(settings.morningTime).toBe('07:00');
     expect(settings.eveningTime).toBe('21:00');
+  });
+});
+
+describe('inactivity reminder', () => {
+  it('skips the ping once any quest is already done today', () => {
+    expect(shouldFireInactivityReminder(undefined)).toBe(true);
+    expect(shouldFireInactivityReminder([])).toBe(true);
+    expect(shouldFireInactivityReminder([{ done: false }, { done: false }])).toBe(true);
+    expect(shouldFireInactivityReminder([{ done: false }, { done: true }])).toBe(false);
   });
 });
