@@ -40,23 +40,31 @@ export function dailyTarget(skill: SkillLevel): { label: string; value: number; 
   return { label: name, value: current, unit: skill.unit };
 }
 
+function finiteNumber(value: unknown, fallback: number): number {
+  const n = typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN;
+  return Number.isFinite(n) ? n : fallback;
+}
+
 export function migrateSkill(s: Record<string, unknown>, idx: number): SkillLevel {
-  const id = s.id as string;
+  const id = (typeof s.id === 'string' && s.id) || `skill-${idx}`;
   const preset = PRESET_SKILLS[id];
+  const estimatedVMA = s.estimatedVMA === undefined || s.estimatedVMA === null
+    ? undefined
+    : finiteNumber(s.estimatedVMA, NaN);
   return {
     id,
     name: (s.name as string) || preset?.name || id,
     icon: (s.icon as string) || preset?.icon || '🎯',
     type: (s.type as SkillLevel['type']) || preset?.type || 'reps',
     category: (s.category as SkillLevel['category']) || preset?.category || 'custom',
-    currentLevel: (s.currentLevel as number) || 0,
-    goal: (s.goal as number) || 0,
+    currentLevel: finiteNumber(s.currentLevel, 0),
+    goal: finiteNumber(s.goal, 0),
     unit: (s.unit as string) || preset?.unit || '',
     assisted: s.assisted as boolean | undefined,
     testType: s.testType as SkillLevel['testType'],
     testValue: s.testValue as string | undefined,
-    estimatedVMA: s.estimatedVMA as number | undefined,
-    sortOrder: (s.sortOrder as number) ?? idx,
+    estimatedVMA: Number.isFinite(estimatedVMA) ? estimatedVMA : undefined,
+    sortOrder: s.sortOrder === undefined || s.sortOrder === null ? idx : finiteNumber(s.sortOrder, idx),
     archived: (s.archived as boolean) ?? false,
   };
 }
