@@ -186,7 +186,11 @@ export function saveMorningRitual(profile: UserProfile, ritual: MorningRitualLog
   const updated = { ...profile, morningLogs };
 
   if (ritual.completedAt || ritual.quality >= 80) {
-    const log = getTodayLog(updated);
+    let log = updated.logs[ritual.date];
+    if (!log) {
+      if (ritual.date !== todayKey()) return updated;
+      log = getTodayLog(updated);
+    }
     const alreadyHasRitualQuest = log.quests.some((quest) => quest.templateId === 'morning-ritual');
     if (!alreadyHasRitualQuest) {
       log.quests.unshift({

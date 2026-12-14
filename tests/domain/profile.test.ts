@@ -59,6 +59,19 @@ describe('profile lifecycle', () => {
     expect(ritualQuests[0]).toMatchObject({ done: true, xp: 100, type: 'main' });
   });
 
+  it('credits a completed ritual to the ritual date, not always today', () => {
+    const profile = createProfile(onboarding());
+    const yesterday = '2026-03-09';
+    const todayLog = getTodayLog(profile);
+    profile.logs[yesterday] = { ...todayLog, id: 'y', date: yesterday, quests: todayLog.quests.map(q => ({ ...q })), xpEarned: 0 };
+
+    const ritual = { ...completeRitual(defaultMorningRitual(profile)), date: yesterday };
+    const updated = saveMorningRitual(profile, ritual);
+
+    expect(updated.logs[yesterday].quests.filter(q => q.templateId === 'morning-ritual')).toHaveLength(1);
+    expect(updated.logs['2026-03-10'].quests.filter(q => q.templateId === 'morning-ritual')).toHaveLength(0);
+  });
+
   it('archives a skill and deactivates its templates instead of deleting', () => {
     const profile = removeSkill(createProfile(onboarding()), 'pushups');
     expect(profile.onboarding.skills[0].archived).toBe(true);
