@@ -16,31 +16,87 @@ function defaultAttributes() {
   ];
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function defaultOnboarding(): OnboardingData {
+  return {
+    archetype: null,
+    skills: [],
+    intensity: null,
+    poisons: [],
+    dailyTimeBudget: 90,
+    name: '',
+  };
+}
+
 export function migrateProfile(raw: Record<string, unknown>): UserProfile {
   const profile = raw as unknown as UserProfile;
 
-  // Migrate skills to new format
-  if (profile.onboarding?.skills) {
-    profile.onboarding.skills = profile.onboarding.skills.map((s, i) => migrateSkill(s as unknown as Record<string, unknown>, i));
+  if (!isRecord(profile.onboarding as unknown)) {
+    profile.onboarding = defaultOnboarding();
+  } else {
+    if (!Array.isArray(profile.onboarding.skills)) profile.onboarding.skills = [];
+    if (!Array.isArray(profile.onboarding.poisons)) profile.onboarding.poisons = [];
   }
 
+  // Migrate skills to new format
+  profile.onboarding.skills = profile.onboarding.skills.map((s, i) =>
+    migrateSkill((isRecord(s) ? s : { id: `skill-${i}` }) as Record<string, unknown>, i)
+  );
+
   // Add questTemplates if missing
-  if (!profile.questTemplates) {
+  if (!Array.isArray(profile.questTemplates)) {
     profile.questTemplates = generateDefaultTemplates(profile.onboarding);
   }
 
-  if (!profile.morningLogs) {
+  if (!isRecord(profile.morningLogs as unknown)) {
     profile.morningLogs = {};
+  }
+
+  if (!isRecord(profile.logs as unknown)) {
+    profile.logs = {};
   }
 
   // Add id to dayLogs if missing
   for (const log of Object.values(profile.logs)) {
-    if (!log.id) {
+    if (isRecord(log) && !log.id) {
       log.id = uuid();
     }
   }
 
+  if (!Array.isArray(profile.attributes)) profile.attributes = defaultAttributes();
+  if (!Array.isArray(profile.unlockedApps)) profile.unlockedApps = [];
+  if (typeof profile.focusLockActive !== 'boolean') profile.focusLockActive = true;
+  if (typeof profile.currentDay !== 'number' || !Number.isFinite(profile.currentDay)) {
+    profile.currentDay = Math.max(1, Object.keys(profile.logs).length);
+  }
+  if (typeof profile.currentStreak !== 'number' || !Number.isFinite(profile.currentStreak)) {
+    profile.currentStreak = 1;
+  }
+  if (typeof profile.bestStreak !== 'number' || !Number.isFinite(profile.bestStreak)) {
+    profile.bestStreak = profile.currentStreak;
+  }
+  if (typeof profile.totalXp !== 'number' || !Number.isFinite(profile.totalXp)) {
+    profile.totalXp = 0;
+  }
+  if (typeof profile.overallLevel !== 'number' || !Number.isFinite(profile.overallLevel)) {
+    profile.overallLevel = 1;
+  }
+
   return profile;
+}
+
+/** Parse an exported profile JSON. Returns null for invalid or non-profile payloads. */
+export function parseProfileBackup(raw: string): UserProfile | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed) || !isRecord(parsed.onboarding)) return null;
+    return migrateProfile(parsed);
+  } catch {
+    return null;
+  }
 }
 
 export function createProfile(onboarding: OnboardingData): UserProfile {

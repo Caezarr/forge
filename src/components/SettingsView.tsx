@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { parseProfileBackup } from '@/lib/domain/profile';
 import { UserProfile } from '@/lib/domain/types';
 import {
   NotificationSettings,
@@ -245,13 +246,13 @@ export default function SettingsView({ profile, onClose, onResetProfile }: Props
               if (!file) return;
               const reader = new FileReader();
               reader.onload = () => {
-                try {
-                  JSON.parse(reader.result as string);
-                  localStorage.setItem('forge_profile', reader.result as string);
-                  window.location.reload();
-                } catch {
+                const parsed = parseProfileBackup(String(reader.result ?? ''));
+                if (!parsed) {
                   alert('Invalid backup file');
+                  return;
                 }
+                localStorage.setItem('forge_profile', JSON.stringify(parsed));
+                window.location.reload();
               };
               reader.readAsText(file);
             }}

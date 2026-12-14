@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createProfile, getTodayLog, migrateProfile, removeSkill, saveMorningRitual, toggleQuest } from '@/lib/domain/profile';
+import { createProfile, getTodayLog, migrateProfile, parseProfileBackup, removeSkill, saveMorningRitual, toggleQuest } from '@/lib/domain/profile';
 import { completeRitual, defaultMorningRitual } from '@/lib/domain/morning';
 import { getWeeklyStats } from '@/lib/domain/stats';
 import { onboarding } from '../fixtures';
@@ -76,6 +76,31 @@ describe('profile lifecycle', () => {
     expect(profile.questTemplates.length).toBeGreaterThan(0);
     expect(profile.morningLogs).toEqual({});
     expect(profile.logs['2026-03-01'].id).toBeTruthy();
+  });
+
+  it('does not crash when a backup is missing logs, templates or morningLogs', () => {
+    const profile = migrateProfile({
+      onboarding: onboarding({ poisons: [] }),
+    } as unknown as Record<string, unknown>);
+
+    expect(profile.logs).toEqual({});
+    expect(profile.morningLogs).toEqual({});
+    expect(profile.questTemplates.length).toBeGreaterThan(0);
+    expect(profile.attributes.length).toBeGreaterThan(0);
+  });
+
+  it('parses a profile backup and rejects garbage JSON', () => {
+    const valid = parseProfileBackup(JSON.stringify({
+      onboarding: onboarding({ poisons: [] }),
+      logs: {},
+    }));
+    expect(valid?.onboarding.name).toBe('Test');
+    expect(valid?.logs).toEqual({});
+
+    expect(parseProfileBackup('not json')).toBeNull();
+    expect(parseProfileBackup('[]')).toBeNull();
+    expect(parseProfileBackup('null')).toBeNull();
+    expect(parseProfileBackup(JSON.stringify({ foo: 1 }))).toBeNull();
   });
 
   it('computes weekly stats over the last 7 days', () => {

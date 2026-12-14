@@ -1,5 +1,6 @@
 'use client';
 
+import { migrateProfile } from '../domain/profile';
 import { UserProfile } from '../domain/types';
 
 const STATE_SYNC_TOKEN_KEY = 'forge_sync_token';
@@ -63,8 +64,13 @@ export async function pullStateProfile(): Promise<{ profile: UserProfile | null;
     if (!res.ok) return null;
     const data = await res.json();
     if (data.updatedAt) setStateSyncUpdatedAt(data.updatedAt);
+    const raw = data.profile;
+    const profile =
+      raw && typeof raw === 'object' && !Array.isArray(raw) && raw.onboarding && typeof raw.onboarding === 'object'
+        ? migrateProfile(raw as Record<string, unknown>)
+        : null;
     return {
-      profile: data.profile || null,
+      profile,
       updatedAt: data.updatedAt || null,
     };
   } catch {
