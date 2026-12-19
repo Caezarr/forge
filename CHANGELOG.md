@@ -6,6 +6,9 @@ All notable changes to Forge are documented here.
 
 ### Fixed
 
+- Stale `public/robots.txt` and `public/sitemap.xml` no longer shadow `src/app/robots.ts` and `src/app/sitemap.ts` on `next start`, so crawlers get a live lastmod and `Disallow: /api/`.
+- `/api/state` compares bearer tokens in constant time, returns 400 for malformed JSON or array profiles, and sends `Cache-Control: no-store` on GET.
+- `/api/sync` returns 400 for malformed JSON or non-object bodies, looks up day-log ids with a `Set`, and sends `Cache-Control: no-store` on GET.
 - Skill progression now matches generated quest labels (for example `Push-ups — 11 reps` and `Run 30'`) instead of only labels that contain the raw skill id, so last-week completion actually changes today's target.
 - Weekly review windows use 7 and 30 local calendar days (not 8 / 31), aligned with weekly stats and the Today chart.
 - Importing a backup rejects non-profile JSON instead of wiping local data, and incomplete profiles (missing logs/templates) migrate without crashing.

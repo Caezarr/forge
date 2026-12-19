@@ -28,14 +28,14 @@ export async function GET(req: NextRequest) {
     logs = await db.select().from(dayLogs).where(eq(dayLogs.userId, userId)).all();
   }
 
-  const logIds = logs.map(l => l.id);
+  const logIds = new Set(logs.map(l => l.id));
   let entries: (typeof questEntries.$inferSelect)[] = [];
-  if (logIds.length > 0) {
+  if (logIds.size > 0) {
     entries = await db.select().from(questEntries)
       .where(eq(questEntries.userId, userId))
       .all();
     if (since) {
-      entries = entries.filter(e => logIds.includes(e.dayLogId));
+      entries = entries.filter(e => logIds.has(e.dayLogId));
     }
   }
 
@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
     dayLogs: logs,
     questEntries: entries,
     serverTime: new Date().toISOString(),
-  });
+  }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(req: NextRequest) {
@@ -58,17 +58,31 @@ export async function POST(req: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const userId = session.user.id;
-  const body = await req.json();
 
-  if (body.profile) {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+  }
+
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'Invalid body' }, { status: 400 });
+  }
+
+  // Same loosely-typed payload `req.json()` used to return; fields are persisted as-is.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data = body as Record<string, any>;
+
+  if (data.profile) {
     const existing = await db.select().from(userProfiles).where(eq(userProfiles.userId, userId)).get();
     const profileData = {
-      ...body.profile,
+      ...data.profile,
       userId,
-      poisons: JSON.stringify(body.profile.poisons || []),
-      unlockedApps: JSON.stringify(body.profile.unlockedApps || []),
-      attributes: JSON.stringify(body.profile.attributes || []),
-      morningLogs: JSON.stringify(body.profile.morningLogs || {}),
+      poisons: JSON.stringify(data.profile.poisons || []),
+      unlockedApps: JSON.stringify(data.profile.unlockedApps || []),
+      attributes: JSON.stringify(data.profile.attributes || []),
+      morningLogs: JSON.stringify(data.profile.morningLogs || {}),
       updatedAt: new Date(),
     };
     if (existing) {
@@ -78,8 +92,8 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  if (body.skills?.length) {
-    for (const skill of body.skills) {
+  if (data.skills?.length) {
+    for (const skill of data.skills) {
       const existing = await db.select().from(skills).where(eq(skills.id, skill.id)).get();
       const skillData = { ...skill, userId, updatedAt: new Date() };
       if (existing) {
@@ -90,8 +104,8 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  if (body.questTemplates?.length) {
-    for (const tmpl of body.questTemplates) {
+  if (data.questTemplates?.length) {
+    for (const tmpl of data.questTemplates) {
       const existing = await db.select().from(questTemplates).where(eq(questTemplates.id, tmpl.id)).get();
       const tmplData = { ...tmpl, userId };
       if (existing) {
@@ -102,8 +116,8 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  if (body.dayLogs?.length) {
-    for (const log of body.dayLogs) {
+  if (data.dayLogs?.length) {
+    for (const log of data.dayLogs) {
       const existing = await db.select().from(dayLogs).where(eq(dayLogs.id, log.id)).get();
       const logData = { ...log, userId, updatedAt: new Date() };
       delete logData.quests;
