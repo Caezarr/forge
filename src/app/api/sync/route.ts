@@ -4,6 +4,29 @@ import { db } from '@/lib/server/db/client';
 import { userProfiles, skills, questTemplates, dayLogs, questEntries } from '@/lib/server/db/schema';
 import { eq, and, gte } from 'drizzle-orm';
 
+const NO_STORE = { headers: { 'Cache-Control': 'no-store' } };
+const SINCE_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNonEmptyId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function isIdObject(value: unknown): value is Record<string, unknown> & { id: string } {
+  return isPlainObject(value) && isNonEmptyId(value.id);
+}
+
+function isIdObjectArray(value: unknown): value is Array<Record<string, unknown> & { id: string }> {
+  return Array.isArray(value) && value.every(isIdObject);
+}
+
+function json(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, ...NO_STORE });
+}
+
 export async function GET(req: NextRequest) {
   if (!db) {
     return NextResponse.json({ error: 'Sync backend disabled' }, { status: 503 });
@@ -14,6 +37,9 @@ export async function GET(req: NextRequest) {
 
   const userId = session.user.id;
   const since = req.nextUrl.searchParams.get('since');
+  if (since !== null && !SINCE_DATE.test(since)) {
+    return json({ error: 'Invalid since' }, 400);
+  }
 
   const profile = await db.select().from(userProfiles).where(eq(userProfiles.userId, userId)).get();
   const userSkills = await db.select().from(skills).where(eq(skills.userId, userId)).all();
@@ -39,23 +65,23 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({
+  return json({
     profile,
     skills: userSkills,
     questTemplates: templates,
     dayLogs: logs,
     questEntries: entries,
     serverTime: new Date().toISOString(),
-  }, { headers: { 'Cache-Control': 'no-store' } });
+  });
 }
 
 export async function POST(req: NextRequest) {
   if (!db) {
-    return NextResponse.json({ error: 'Sync backend disabled' }, { status: 503 });
+    return json({ error: 'Sync backend disabled' }, 503);
   }
 
   const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!session?.user?.id) return json({ error: 'Unauthorized' }, 401);
 
   const userId = session.user.id;
 
@@ -63,11 +89,31 @@ export async function POST(req: NextRequest) {
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    return json({ error: 'Invalid JSON' }, 400);
   }
 
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return NextResponse.json({ error: 'Invalid body' }, { status: 400 });
+  if (!isPlainObject(body)) {
+    return json({ error: 'Invalid body' }, 400);
+  }
+
+  if (body.profile !== undefined && !isPlainObject(body.profile)) {
+    return json({ error: 'Invalid profile' }, 400);
+  }
+  if (body.skills !== undefined && !isIdObjectArray(body.skills)) {
+    return json({ error: 'Invalid skills' }, 400);
+  }
+  if (body.questTemplates !== undefined && !isIdObjectArray(body.questTemplates)) {
+    return json({ error: 'Invalid questTemplates' }, 400);
+  }
+  if (body.dayLogs !== undefined) {
+    if (!isIdObjectArray(body.dayLogs)) {
+      return json({ error: 'Invalid dayLogs' }, 400);
+    }
+    for (const log of body.dayLogs) {
+      if (log.quests !== undefined && !isIdObjectArray(log.quests)) {
+        return json({ error: 'Invalid quests' }, 400);
+      }
+    }
   }
 
   // Same loosely-typed payload `req.json()` used to return; fields are persisted as-is.
@@ -161,5 +207,5 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, serverTime: new Date().toISOString() });
+  return json({ ok: true, serverTime: new Date().toISOString() });
 }
