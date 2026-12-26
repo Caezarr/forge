@@ -6,6 +6,11 @@ import { appState } from '@/lib/server/db/schema';
 
 const STATE_ID = process.env.FORGE_STATE_ID || 'gabriel';
 const NO_STORE = { headers: { 'Cache-Control': 'no-store' } };
+const MAX_STATE_BYTES = 1024 * 1024;
+
+function json(body: unknown, status = 200) {
+  return NextResponse.json(body, { status, ...NO_STORE });
+}
 
 function unauthorized() {
   return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -51,13 +56,17 @@ export async function GET(req: NextRequest) {
   const row = await db.select().from(appState).where(eq(appState.id, STATE_ID)).get();
 
   if (!row) {
-    return NextResponse.json({ profile: null, updatedAt: null }, NO_STORE);
+    return json({ profile: null, updatedAt: null });
   }
 
-  return NextResponse.json({
-    profile: JSON.parse(row.data),
-    updatedAt: row.updatedAt,
-  }, NO_STORE);
+  try {
+    return json({
+      profile: JSON.parse(row.data),
+      updatedAt: row.updatedAt,
+    });
+  } catch {
+    return json({ error: 'Corrupted stored state' }, 500);
+  }
 }
 
 export async function PUT(req: NextRequest) {
@@ -68,17 +77,21 @@ export async function PUT(req: NextRequest) {
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    return json({ error: 'Invalid JSON' }, 400);
   }
 
   if (!isPlainObject(body) || !isPlainObject(body.profile)) {
-    return NextResponse.json({ error: 'Missing profile' }, { status: 400 });
+    return json({ error: 'Missing profile' }, 400);
+  }
+
+  const data = JSON.stringify(body.profile);
+  if (data.length > MAX_STATE_BYTES) {
+    return json({ error: 'Payload too large' }, 413);
   }
 
   await ensureStateTable();
 
   const updatedAt = new Date().toISOString();
-  const data = JSON.stringify(body.profile);
 
   await db
     .insert(appState)
@@ -88,5 +101,5 @@ export async function PUT(req: NextRequest) {
       set: { data, updatedAt },
     });
 
-  return NextResponse.json({ ok: true, updatedAt });
+  return json({ ok: true, updatedAt });
 }

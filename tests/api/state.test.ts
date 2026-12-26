@@ -130,6 +130,19 @@ describe('GET /api/state', () => {
       updatedAt: '2026-01-01T00:00:00.000Z',
     });
   });
+
+  it('returns 500 JSON when stored state is not valid JSON', async () => {
+    mocks.get.mockResolvedValue({
+      id: 'gabriel',
+      data: '{not-json',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+
+    const res = await GET(request('GET', { token: TOKEN }));
+    expect(res.status).toBe(500);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({ error: 'Corrupted stored state' });
+  });
 });
 
 describe('PUT /api/state', () => {
@@ -148,6 +161,7 @@ describe('PUT /api/state', () => {
   it('returns 400 for malformed JSON', async () => {
     const res = await PUT(request('PUT', { token: TOKEN, body: '{not-json' }));
     expect(res.status).toBe(400);
+    expect(res.headers.get('cache-control')).toBe('no-store');
     expect(await res.json()).toEqual({ error: 'Invalid JSON' });
     expect(mocks.onConflictDoUpdate).not.toHaveBeenCalled();
   });
@@ -168,9 +182,21 @@ describe('PUT /api/state', () => {
   it('accepts a plain object profile', async () => {
     const res = await PUT(request('PUT', { token: TOKEN, json: { profile: { name: 'gabriel' } } }));
     expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
     const payload = await res.json();
     expect(payload.ok).toBe(true);
     expect(typeof payload.updatedAt).toBe('string');
     expect(mocks.onConflictDoUpdate).toHaveBeenCalled();
+  });
+
+  it('returns 413 when the serialized profile exceeds 1 MB', async () => {
+    const res = await PUT(request('PUT', {
+      token: TOKEN,
+      json: { profile: { blob: 'x'.repeat(1024 * 1024) } },
+    }));
+    expect(res.status).toBe(413);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.json()).toEqual({ error: 'Payload too large' });
+    expect(mocks.onConflictDoUpdate).not.toHaveBeenCalled();
   });
 });
