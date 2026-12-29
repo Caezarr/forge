@@ -9,6 +9,7 @@ All notable changes to Forge are documented here.
 - An in-progress today (monk score still below 50, or an unfinished morning ritual) no longer resets a live streak. Streaks keep counting through yesterday until today is actually a miss.
 - Training week numbers (and the every-fourth-week deload) count local calendar days, so they no longer flip mid-day or skip a week when Europe/Brussels springs forward.
 - Skill target scaling uses completion in the last 7 local calendar days, not the last 7 sessions from weeks ago.
+- Backup import coerces string XP/scores, fills missing quest arrays, and drops garbage or impossible date keys so totals stay numeric.
 
 - Stale `public/robots.txt` and `public/sitemap.xml` no longer shadow `src/app/robots.ts` and `src/app/sitemap.ts` on `next start`, so crawlers get a live lastmod and `Disallow: /api/`.
 - `/api/state` compares bearer tokens in constant time, returns 400 for malformed JSON or array profiles, and sends `Cache-Control: no-store` on GET.

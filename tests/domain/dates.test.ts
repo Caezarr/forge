@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addDays, calendarDaysBetween, countStreak, dateKey, parseDateKey, todayKey, weekdayOf } from '@/lib/domain/dates';
+import { addDays, calendarDaysBetween, countStreak, dateKey, isDateKey, parseDateKey, todayKey, weekdayOf } from '@/lib/domain/dates';
 
 describe('date keys', () => {
   afterEach(() => vi.useRealTimers());
@@ -21,6 +21,13 @@ describe('date keys', () => {
     const d = parseDateKey('2026-03-10');
     expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()]).toEqual([2026, 2, 10, 0]);
     expect(dateKey(d)).toBe('2026-03-10');
+  });
+
+  it('rejects keys that are not real calendar days', () => {
+    expect(isDateKey('2026-03-10')).toBe(true);
+    expect(isDateKey('2026-13-40')).toBe(false);
+    expect(isDateKey('nope')).toBe(false);
+    expect(isDateKey('2026-02-29')).toBe(false);
   });
 
   it('adds days across month, year and DST boundaries', () => {

@@ -40,7 +40,7 @@ export function dailyTarget(skill: SkillLevel): { label: string; value: number; 
   return { label: name, value: current, unit: skill.unit };
 }
 
-function finiteNumber(value: unknown, fallback: number): number {
+export function finiteNumber(value: unknown, fallback: number): number {
   const n = typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN;
   return Number.isFinite(n) ? n : fallback;
 }

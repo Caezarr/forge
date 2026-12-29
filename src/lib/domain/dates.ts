@@ -12,9 +12,16 @@ function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
+const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
 /** Local-calendar key for a Date. */
 export function dateKey(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** True when `key` is a real YYYY-MM-DD local calendar day (not 2026-13-40). */
+export function isDateKey(key: string): boolean {
+  return DATE_KEY.test(key) && dateKey(parseDateKey(key)) === key;
 }
 
 /** Calendar key for the current local day. */
