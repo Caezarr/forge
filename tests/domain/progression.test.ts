@@ -39,6 +39,16 @@ describe('computeTarget', () => {
     expect(res.target).toBe(13); // ceil(2 * 1.15) = 3
   });
 
+  it('scales from the last 7 calendar days, not seven sessions from weeks ago', () => {
+    // Seven perfect sessions that all sit outside the last 7 local days
+    // (Mar 4–10). A slice(-7) of history would still boost; a calendar
+    // window must treat this as no recent work (rate 0 → half increment).
+    const logs = ['2026-02-25', '2026-02-26', '2026-02-27', '2026-02-28', '2026-03-01', '2026-03-02', '2026-03-03']
+      .map(d => log(d, true));
+    const res = computeTarget({ skill: skill(), logs, currentWeek: 1 });
+    expect(res.target).toBe(11);
+  });
+
   it('deloads to 70% every fourth week', () => {
     // first log 22 days ago -> week floor(22/7)+1 = 4
     const res = computeTarget({ skill: skill({ currentLevel: 20 }), logs: [log('2026-02-16', true)], currentWeek: 4 });

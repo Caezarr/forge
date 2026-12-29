@@ -1,5 +1,5 @@
 import { SkillLevel, DayLog, Quest } from './types';
-import { calendarDaysBetween, dateKey } from './dates';
+import { addDays, calendarDaysBetween, dateKey, todayKey } from './dates';
 
 interface ProgressionContext {
   skill: SkillLevel;
@@ -52,8 +52,9 @@ function getSkillHistory(skill: SkillLevel, logs: DayLog[]): { date: string; com
   return history.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-function getRecentCompletionRate(history: { completed: boolean }[], days: number): number {
-  const recent = history.slice(-days);
+function getRecentCompletionRate(history: { date: string; completed: boolean }[], days: number): number {
+  const cutoff = addDays(todayKey(), -(days - 1));
+  const recent = history.filter(h => h.date >= cutoff);
   if (recent.length === 0) return 0;
   return recent.filter(h => h.completed).length / recent.length;
 }
