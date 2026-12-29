@@ -6,6 +6,8 @@ All notable changes to Forge are documented here.
 
 ### Fixed
 
+- An in-progress today (monk score still below 50, or an unfinished morning ritual) no longer resets a live streak. Streaks keep counting through yesterday until today is actually a miss.
+
 - Stale `public/robots.txt` and `public/sitemap.xml` no longer shadow `src/app/robots.ts` and `src/app/sitemap.ts` on `next start`, so crawlers get a live lastmod and `Disallow: /api/`.
 - `/api/state` compares bearer tokens in constant time, returns 400 for malformed JSON or array profiles, and sends `Cache-Control: no-store` on GET.
 - `/api/sync` returns 400 for malformed JSON or non-object bodies, looks up day-log ids with a `Set`, and sends `Cache-Control: no-store` on GET.

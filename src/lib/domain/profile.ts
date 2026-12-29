@@ -1,7 +1,7 @@
 import { v4 as uuid } from 'uuid';
 import { UserProfile, DayLog, OnboardingData, SkillLevel, QuestTemplate, MorningRitualLog } from './types';
 import { defaultMorningRitual } from './morning';
-import { addDays, todayKey } from './dates';
+import { countStreak, todayKey } from './dates';
 import { computeDayScores } from './scoring';
 import { generateDefaultTemplates, generateQuests, generateQuestsFromTemplates, migrateSkill } from './quests';
 
@@ -147,29 +147,23 @@ export function toggleQuest(profile: UserProfile, questId: string): UserProfile 
   const scores = computeDayScores(log.quests);
   Object.assign(log, scores);
   profile.logs[today] = log;
+  recomputeAggregates(profile);
 
+  return { ...profile };
+}
+
+function recomputeAggregates(profile: UserProfile): void {
   const totalXp = Object.values(profile.logs).reduce((sum, l) => sum + l.xpEarned, 0);
   profile.totalXp = totalXp;
   profile.overallLevel = Math.floor(totalXp / 500) + 1;
+  profile.currentDay = Object.keys(profile.logs).length;
 
-  const days = Object.keys(profile.logs).sort();
-  profile.currentDay = days.length;
-
-  let streak = 0;
-  let key = todayKey();
-  while (true) {
+  const streak = countStreak(todayKey(), (key) => {
     const dayLog = profile.logs[key];
-    if (dayLog && dayLog.monkScore >= 50) {
-      streak++;
-      key = addDays(key, -1);
-    } else {
-      break;
-    }
-  }
+    return Boolean(dayLog && dayLog.monkScore >= 50);
+  });
   profile.currentStreak = Math.max(streak, 1);
   profile.bestStreak = Math.max(profile.bestStreak, profile.currentStreak);
-
-  return { ...profile };
 }
 
 export function getTodayMorningRitual(profile: UserProfile): MorningRitualLog {
@@ -208,11 +202,10 @@ export function saveMorningRitual(profile: UserProfile, ritual: MorningRitualLog
       const scores = computeDayScores(log.quests);
       Object.assign(log, scores);
       updated.logs[log.date] = log;
-      updated.totalXp = Object.values(updated.logs).reduce((sum, l) => sum + l.xpEarned, 0);
-      updated.overallLevel = Math.floor(updated.totalXp / 500) + 1;
     }
   }
 
+  recomputeAggregates(updated);
   return updated;
 }
 

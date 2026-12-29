@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addDays, dateKey, parseDateKey, todayKey, weekdayOf } from '@/lib/domain/dates';
+import { addDays, countStreak, dateKey, parseDateKey, todayKey, weekdayOf } from '@/lib/domain/dates';
 
 describe('date keys', () => {
   afterEach(() => vi.useRealTimers());
@@ -34,5 +34,12 @@ describe('date keys', () => {
   it('reads the weekday of a key in the local calendar', () => {
     expect(weekdayOf('2026-03-09')).toBe(1); // Monday
     expect(weekdayOf('2026-03-15')).toBe(0); // Sunday
+  });
+
+  it('skips an unsuccessful end day so an in-progress today does not break the streak', () => {
+    const ok = new Set(['2026-03-07', '2026-03-08', '2026-03-09']);
+    expect(countStreak('2026-03-10', (key) => ok.has(key))).toBe(3);
+    expect(countStreak('2026-03-09', (key) => ok.has(key))).toBe(3);
+    expect(countStreak('2026-03-10', () => false)).toBe(0);
   });
 });

@@ -47,6 +47,23 @@ describe('profile lifecycle', () => {
     expect(toggleQuest(profile, 'missing')).toBe(profile);
   });
 
+  it('does not reset a live streak when today is still below 50', () => {
+    let profile = createProfile(onboarding());
+    const template = { ...getTodayLog(profile), quests: [] };
+    profile.logs['2026-03-07'] = { ...template, id: 'a', date: '2026-03-07', monkScore: 70, xpEarned: 100 };
+    profile.logs['2026-03-08'] = { ...template, id: 'b', date: '2026-03-08', monkScore: 80, xpEarned: 100 };
+    profile.logs['2026-03-09'] = { ...template, id: 'c', date: '2026-03-09', monkScore: 60, xpEarned: 100 };
+
+    const today = getTodayLog(profile);
+    const side = today.quests.find(q => q.type === 'side');
+    expect(side).toBeTruthy();
+    profile = toggleQuest(profile, side!.id);
+
+    expect(profile.logs['2026-03-10'].monkScore).toBeLessThan(50);
+    expect(profile.currentStreak).toBe(3);
+    expect(profile.bestStreak).toBe(3);
+  });
+
   it('adds a single morning-ritual main quest once the ritual is completed', () => {
     const profile = createProfile(onboarding());
     const ritual = completeRitual(defaultMorningRitual(profile));

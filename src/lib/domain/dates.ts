@@ -39,3 +39,18 @@ export function addDays(key: string, days: number): string {
 export function weekdayOf(key: string): number {
   return parseDateKey(key).getDay();
 }
+
+/**
+ * Consecutive local days, ending on `endKey`, where `ok` is true.
+ * If today itself is not yet a success, it is skipped so an in-progress
+ * day does not break a streak that is still alive through yesterday.
+ */
+export function countStreak(endKey: string, ok: (key: string) => boolean): number {
+  let key = ok(endKey) ? endKey : addDays(endKey, -1);
+  let streak = 0;
+  while (ok(key)) {
+    streak++;
+    key = addDays(key, -1);
+  }
+  return streak;
+}
