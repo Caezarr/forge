@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addDays, countStreak, dateKey, parseDateKey, todayKey, weekdayOf } from '@/lib/domain/dates';
+import { addDays, calendarDaysBetween, countStreak, dateKey, parseDateKey, todayKey, weekdayOf } from '@/lib/domain/dates';
 
 describe('date keys', () => {
   afterEach(() => vi.useRealTimers());
@@ -29,6 +29,13 @@ describe('date keys', () => {
     expect(addDays('2026-03-29', 1)).toBe('2026-03-30');
     expect(addDays('2026-10-25', -1)).toBe('2026-10-24');
     expect(addDays('2024-02-28', 1)).toBe('2024-02-29');
+  });
+
+  it('counts calendar days across the Brussels DST transitions, not elapsed hours', () => {
+    // 2026-03-29 02:00 Europe/Brussels springs forward; 2026-10-25 falls back.
+    expect(calendarDaysBetween('2026-03-09', '2026-03-30')).toBe(21);
+    expect(calendarDaysBetween('2026-10-24', '2026-10-26')).toBe(2);
+    expect(calendarDaysBetween('2026-02-16', '2026-03-09')).toBe(21);
   });
 
   it('reads the weekday of a key in the local calendar', () => {

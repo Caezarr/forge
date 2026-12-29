@@ -35,6 +35,16 @@ export function addDays(key: string, days: number): string {
   return dateKey(date);
 }
 
+/**
+ * Whole local-calendar days from `fromKey` to `toKey`.
+ * Uses Math.round so a Brussels DST ±1h between midnights still counts as
+ * a whole number of days, unlike elapsed-ms / 86400000.
+ */
+export function calendarDaysBetween(fromKey: string, toKey: string): number {
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+  return Math.round((parseDateKey(toKey).getTime() - parseDateKey(fromKey).getTime()) / MS_PER_DAY);
+}
+
 /** Day of week (0 = Sunday) of a key, in the local calendar. */
 export function weekdayOf(key: string): number {
   return parseDateKey(key).getDay();
