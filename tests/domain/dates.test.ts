@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addDays, dateKey, parseDateKey, todayKey, weekdayOf } from '@/lib/domain/dates';
+import { addDays, calendarDaysBetween, countStreak, dateKey, isDateKey, parseDateKey, todayKey, weekdayOf } from '@/lib/domain/dates';
 
 describe('date keys', () => {
   afterEach(() => vi.useRealTimers());
@@ -23,6 +23,13 @@ describe('date keys', () => {
     expect(dateKey(d)).toBe('2026-03-10');
   });
 
+  it('rejects keys that are not real calendar days', () => {
+    expect(isDateKey('2026-03-10')).toBe(true);
+    expect(isDateKey('2026-13-40')).toBe(false);
+    expect(isDateKey('nope')).toBe(false);
+    expect(isDateKey('2026-02-29')).toBe(false);
+  });
+
   it('adds days across month, year and DST boundaries', () => {
     expect(addDays('2026-03-31', 1)).toBe('2026-04-01');
     expect(addDays('2026-01-01', -1)).toBe('2025-12-31');
@@ -31,8 +38,22 @@ describe('date keys', () => {
     expect(addDays('2024-02-28', 1)).toBe('2024-02-29');
   });
 
+  it('counts calendar days across the Brussels DST transitions, not elapsed hours', () => {
+    // 2026-03-29 02:00 Europe/Brussels springs forward; 2026-10-25 falls back.
+    expect(calendarDaysBetween('2026-03-09', '2026-03-30')).toBe(21);
+    expect(calendarDaysBetween('2026-10-24', '2026-10-26')).toBe(2);
+    expect(calendarDaysBetween('2026-02-16', '2026-03-09')).toBe(21);
+  });
+
   it('reads the weekday of a key in the local calendar', () => {
     expect(weekdayOf('2026-03-09')).toBe(1); // Monday
     expect(weekdayOf('2026-03-15')).toBe(0); // Sunday
+  });
+
+  it('skips an unsuccessful end day so an in-progress today does not break the streak', () => {
+    const ok = new Set(['2026-03-07', '2026-03-08', '2026-03-09']);
+    expect(countStreak('2026-03-10', (key) => ok.has(key))).toBe(3);
+    expect(countStreak('2026-03-09', (key) => ok.has(key))).toBe(3);
+    expect(countStreak('2026-03-10', () => false)).toBe(0);
   });
 });

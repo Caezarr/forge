@@ -12,9 +12,16 @@ function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
+const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
 /** Local-calendar key for a Date. */
 export function dateKey(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** True when `key` is a real YYYY-MM-DD local calendar day (not 2026-13-40). */
+export function isDateKey(key: string): boolean {
+  return DATE_KEY.test(key) && dateKey(parseDateKey(key)) === key;
 }
 
 /** Calendar key for the current local day. */
@@ -35,7 +42,32 @@ export function addDays(key: string, days: number): string {
   return dateKey(date);
 }
 
+/**
+ * Whole local-calendar days from `fromKey` to `toKey`.
+ * Uses Math.round so a Brussels DST ±1h between midnights still counts as
+ * a whole number of days, unlike elapsed-ms / 86400000.
+ */
+export function calendarDaysBetween(fromKey: string, toKey: string): number {
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+  return Math.round((parseDateKey(toKey).getTime() - parseDateKey(fromKey).getTime()) / MS_PER_DAY);
+}
+
 /** Day of week (0 = Sunday) of a key, in the local calendar. */
 export function weekdayOf(key: string): number {
   return parseDateKey(key).getDay();
+}
+
+/**
+ * Consecutive local days, ending on `endKey`, where `ok` is true.
+ * If today itself is not yet a success, it is skipped so an in-progress
+ * day does not break a streak that is still alive through yesterday.
+ */
+export function countStreak(endKey: string, ok: (key: string) => boolean): number {
+  let key = ok(endKey) ? endKey : addDays(endKey, -1);
+  let streak = 0;
+  while (ok(key)) {
+    streak++;
+    key = addDays(key, -1);
+  }
+  return streak;
 }

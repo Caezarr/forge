@@ -7,7 +7,7 @@ import {
   RitualMode,
   UserProfile,
 } from './types';
-import { addDays, todayKey } from './dates';
+import { countStreak, todayKey } from './dates';
 
 export interface ReadinessInput {
   sleep: number;
@@ -320,17 +320,10 @@ export function getMorningStats(profile: UserProfile) {
   const avgReadiness = last14.length > 0 ? Math.round(last14.reduce((sum, log) => sum + log.readiness.score, 0) / last14.length) : 0;
   const missedKind = mostMissedKind(profile);
 
-  let streak = 0;
-  let key = todayKey();
-  while (true) {
+  const streak = countStreak(todayKey(), (key) => {
     const log = profile.morningLogs?.[key];
-    if (log?.completedAt || (log?.quality || 0) >= 80) {
-      streak++;
-      key = addDays(key, -1);
-    } else {
-      break;
-    }
-  }
+    return Boolean(log?.completedAt || (log?.quality || 0) >= 80);
+  });
 
   const impactLogs = logs.filter((log) => profile.logs[log.date]);
   const completedImpact = impactLogs.filter((log) => log.completedAt && profile.logs[log.date]);

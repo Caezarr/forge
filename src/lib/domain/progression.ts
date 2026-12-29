@@ -1,5 +1,5 @@
 import { SkillLevel, DayLog, Quest } from './types';
-import { parseDateKey } from './dates';
+import { addDays, calendarDaysBetween, dateKey, todayKey } from './dates';
 
 interface ProgressionContext {
   skill: SkillLevel;
@@ -52,8 +52,9 @@ function getSkillHistory(skill: SkillLevel, logs: DayLog[]): { date: string; com
   return history.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-function getRecentCompletionRate(history: { completed: boolean }[], days: number): number {
-  const recent = history.slice(-days);
+function getRecentCompletionRate(history: { date: string; completed: boolean }[], days: number): number {
+  const cutoff = addDays(todayKey(), -(days - 1));
+  const recent = history.filter(h => h.date >= cutoff);
   if (recent.length === 0) return 0;
   return recent.filter(h => h.completed).length / recent.length;
 }
@@ -61,10 +62,8 @@ function getRecentCompletionRate(history: { completed: boolean }[], days: number
 function getWeekNumber(logs: DayLog[]): number {
   if (logs.length === 0) return 1;
   const dates = logs.map(l => l.date).sort();
-  const first = parseDateKey(dates[0]);
-  const now = new Date();
-  const diffMs = now.getTime() - first.getTime();
-  return Math.max(1, Math.ceil(diffMs / (7 * 24 * 60 * 60 * 1000)));
+  const diffDays = calendarDaysBetween(dates[0], dateKey(new Date()));
+  return Math.max(1, Math.floor(diffDays / 7) + 1);
 }
 
 function isDeloadWeek(weekNumber: number): boolean {

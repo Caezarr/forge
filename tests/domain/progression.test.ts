@@ -39,11 +39,37 @@ describe('computeTarget', () => {
     expect(res.target).toBe(13); // ceil(2 * 1.15) = 3
   });
 
+  it('scales from the last 7 calendar days, not seven sessions from weeks ago', () => {
+    // Seven perfect sessions that all sit outside the last 7 local days
+    // (Mar 4–10). A slice(-7) of history would still boost; a calendar
+    // window must treat this as no recent work (rate 0 → half increment).
+    const logs = ['2026-02-25', '2026-02-26', '2026-02-27', '2026-02-28', '2026-03-01', '2026-03-02', '2026-03-03']
+      .map(d => log(d, true));
+    const res = computeTarget({ skill: skill(), logs, currentWeek: 1 });
+    expect(res.target).toBe(11);
+  });
+
   it('deloads to 70% every fourth week', () => {
-    // first log 22 days ago -> week ceil(22/7) = 4
+    // first log 22 days ago -> week floor(22/7)+1 = 4
     const res = computeTarget({ skill: skill({ currentLevel: 20 }), logs: [log('2026-02-16', true)], currentWeek: 4 });
     expect(res.target).toBe(14);
     expect(res.hint).toMatch(/Deload/);
+  });
+
+  it('starts a training week at local midnight, not 21*24h after the first log', () => {
+    // Feb 16 → Mar 9 is 21 calendar days: floor(21/7)+1 = week 4 (deload).
+    // Counting elapsed ms from local midnight of the first log keeps week 3
+    // until a millisecond after that 21*24h mark, so 00:00 on the deload
+    // day would skip it — and Europe/Brussels spring-forward can skip it
+    // for the whole morning.
+    vi.setSystemTime(new Date(2026, 2, 9, 0, 0, 0));
+    const midnight = computeTarget({ skill: skill({ currentLevel: 20 }), logs: [log('2026-02-16', true)], currentWeek: 4 });
+    vi.setSystemTime(new Date(2026, 2, 9, 12, 0, 0));
+    const noon = computeTarget({ skill: skill({ currentLevel: 20 }), logs: [log('2026-02-16', true)], currentWeek: 4 });
+    expect(midnight.target).toBe(14);
+    expect(noon.target).toBe(14);
+    expect(midnight.hint).toMatch(/Deload/);
+    expect(noon.hint).toMatch(/Deload/);
   });
 
   it('drops volume on a plateau (14+ entries, <50% completion)', () => {

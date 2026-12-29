@@ -1,9 +1,9 @@
 import { v4 as uuid } from 'uuid';
-import { UserProfile, DayLog, OnboardingData, SkillLevel, QuestTemplate, MorningRitualLog } from './types';
+import { UserProfile, DayLog, OnboardingData, SkillLevel, Quest, QuestTemplate, MorningRitualLog } from './types';
 import { defaultMorningRitual } from './morning';
-import { addDays, todayKey } from './dates';
+import { countStreak, isDateKey, todayKey } from './dates';
 import { computeDayScores } from './scoring';
-import { generateDefaultTemplates, generateQuests, generateQuestsFromTemplates, migrateSkill } from './quests';
+import { finiteNumber, generateDefaultTemplates, generateQuests, generateQuestsFromTemplates, migrateSkill } from './quests';
 
 function defaultAttributes() {
   return [
@@ -31,6 +31,40 @@ function defaultOnboarding(): OnboardingData {
   };
 }
 
+function migrateQuest(raw: Record<string, unknown>): Quest {
+  const type = raw.type === 'side' || raw.type === 'clean' ? raw.type : 'main';
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : uuid(),
+    templateId: typeof raw.templateId === 'string' ? raw.templateId : null,
+    label: typeof raw.label === 'string' ? raw.label : '',
+    type,
+    category: typeof raw.category === 'string' ? raw.category : undefined,
+    xp: finiteNumber(raw.xp, 0),
+    done: Boolean(raw.done),
+    target: raw.target === undefined || raw.target === null ? undefined : finiteNumber(raw.target, 0),
+    progress: raw.progress === undefined || raw.progress === null ? undefined : finiteNumber(raw.progress, 0),
+    unit: typeof raw.unit === 'string' ? raw.unit : undefined,
+  };
+}
+
+function migrateDayLog(raw: unknown, key: string): DayLog | null {
+  if (!isDateKey(key) || !isRecord(raw)) return null;
+  const quests = Array.isArray(raw.quests)
+    ? raw.quests.filter(isRecord).map(migrateQuest)
+    : [];
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : uuid(),
+    date: typeof raw.date === 'string' && isDateKey(raw.date) ? raw.date : key,
+    quests,
+    monkScore: finiteNumber(raw.monkScore, 0),
+    xpEarned: finiteNumber(raw.xpEarned, 0),
+    cleanMultiplier: finiteNumber(raw.cleanMultiplier, 1),
+    bodyIntegrity: finiteNumber(raw.bodyIntegrity, 100),
+    focusIntegrity: finiteNumber(raw.focusIntegrity, 100),
+    recoveryScore: finiteNumber(raw.recoveryScore, 100),
+  };
+}
+
 export function migrateProfile(raw: Record<string, unknown>): UserProfile {
   const profile = raw as unknown as UserProfile;
 
@@ -49,41 +83,40 @@ export function migrateProfile(raw: Record<string, unknown>): UserProfile {
   // Add questTemplates if missing
   if (!Array.isArray(profile.questTemplates)) {
     profile.questTemplates = generateDefaultTemplates(profile.onboarding);
+  } else {
+    profile.questTemplates = profile.questTemplates.filter((t) => isRecord(t as unknown));
   }
 
   if (!isRecord(profile.morningLogs as unknown)) {
     profile.morningLogs = {};
+  } else {
+    const morningLogs: Record<string, MorningRitualLog> = {};
+    for (const [key, raw] of Object.entries(profile.morningLogs)) {
+      if (!isDateKey(key) || !isRecord(raw)) continue;
+      morningLogs[key] = raw as unknown as MorningRitualLog;
+    }
+    profile.morningLogs = morningLogs;
   }
 
   if (!isRecord(profile.logs as unknown)) {
     profile.logs = {};
-  }
-
-  // Add id to dayLogs if missing
-  for (const log of Object.values(profile.logs)) {
-    if (isRecord(log) && !log.id) {
-      log.id = uuid();
+  } else {
+    const logs: Record<string, DayLog> = {};
+    for (const [key, raw] of Object.entries(profile.logs)) {
+      const log = migrateDayLog(raw, key);
+      if (log) logs[key] = log;
     }
+    profile.logs = logs;
   }
 
   if (!Array.isArray(profile.attributes)) profile.attributes = defaultAttributes();
   if (!Array.isArray(profile.unlockedApps)) profile.unlockedApps = [];
   if (typeof profile.focusLockActive !== 'boolean') profile.focusLockActive = true;
-  if (typeof profile.currentDay !== 'number' || !Number.isFinite(profile.currentDay)) {
-    profile.currentDay = Math.max(1, Object.keys(profile.logs).length);
-  }
-  if (typeof profile.currentStreak !== 'number' || !Number.isFinite(profile.currentStreak)) {
-    profile.currentStreak = 1;
-  }
-  if (typeof profile.bestStreak !== 'number' || !Number.isFinite(profile.bestStreak)) {
-    profile.bestStreak = profile.currentStreak;
-  }
-  if (typeof profile.totalXp !== 'number' || !Number.isFinite(profile.totalXp)) {
-    profile.totalXp = 0;
-  }
-  if (typeof profile.overallLevel !== 'number' || !Number.isFinite(profile.overallLevel)) {
-    profile.overallLevel = 1;
-  }
+  profile.currentDay = Math.max(1, finiteNumber(profile.currentDay, Object.keys(profile.logs).length));
+  profile.currentStreak = Math.max(0, finiteNumber(profile.currentStreak, 1));
+  profile.bestStreak = Math.max(profile.currentStreak, finiteNumber(profile.bestStreak, profile.currentStreak));
+  profile.totalXp = Math.max(0, finiteNumber(profile.totalXp, 0));
+  profile.overallLevel = Math.max(1, finiteNumber(profile.overallLevel, 1));
 
   return profile;
 }
@@ -147,29 +180,23 @@ export function toggleQuest(profile: UserProfile, questId: string): UserProfile 
   const scores = computeDayScores(log.quests);
   Object.assign(log, scores);
   profile.logs[today] = log;
+  recomputeAggregates(profile);
 
+  return { ...profile };
+}
+
+function recomputeAggregates(profile: UserProfile): void {
   const totalXp = Object.values(profile.logs).reduce((sum, l) => sum + l.xpEarned, 0);
   profile.totalXp = totalXp;
   profile.overallLevel = Math.floor(totalXp / 500) + 1;
+  profile.currentDay = Object.keys(profile.logs).length;
 
-  const days = Object.keys(profile.logs).sort();
-  profile.currentDay = days.length;
-
-  let streak = 0;
-  let key = todayKey();
-  while (true) {
+  const streak = countStreak(todayKey(), (key) => {
     const dayLog = profile.logs[key];
-    if (dayLog && dayLog.monkScore >= 50) {
-      streak++;
-      key = addDays(key, -1);
-    } else {
-      break;
-    }
-  }
+    return Boolean(dayLog && dayLog.monkScore >= 50);
+  });
   profile.currentStreak = Math.max(streak, 1);
   profile.bestStreak = Math.max(profile.bestStreak, profile.currentStreak);
-
-  return { ...profile };
 }
 
 export function getTodayMorningRitual(profile: UserProfile): MorningRitualLog {
@@ -208,11 +235,10 @@ export function saveMorningRitual(profile: UserProfile, ritual: MorningRitualLog
       const scores = computeDayScores(log.quests);
       Object.assign(log, scores);
       updated.logs[log.date] = log;
-      updated.totalXp = Object.values(updated.logs).reduce((sum, l) => sum + l.xpEarned, 0);
-      updated.overallLevel = Math.floor(updated.totalXp / 500) + 1;
     }
   }
 
+  recomputeAggregates(updated);
   return updated;
 }
 

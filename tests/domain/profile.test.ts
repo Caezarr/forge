@@ -47,6 +47,23 @@ describe('profile lifecycle', () => {
     expect(toggleQuest(profile, 'missing')).toBe(profile);
   });
 
+  it('does not reset a live streak when today is still below 50', () => {
+    let profile = createProfile(onboarding());
+    const template = { ...getTodayLog(profile), quests: [] };
+    profile.logs['2026-03-07'] = { ...template, id: 'a', date: '2026-03-07', monkScore: 70, xpEarned: 100 };
+    profile.logs['2026-03-08'] = { ...template, id: 'b', date: '2026-03-08', monkScore: 80, xpEarned: 100 };
+    profile.logs['2026-03-09'] = { ...template, id: 'c', date: '2026-03-09', monkScore: 60, xpEarned: 100 };
+
+    const today = getTodayLog(profile);
+    const side = today.quests.find(q => q.type === 'side');
+    expect(side).toBeTruthy();
+    profile = toggleQuest(profile, side!.id);
+
+    expect(profile.logs['2026-03-10'].monkScore).toBeLessThan(50);
+    expect(profile.currentStreak).toBe(3);
+    expect(profile.bestStreak).toBe(3);
+  });
+
   it('adds a single morning-ritual main quest once the ritual is completed', () => {
     const profile = createProfile(onboarding());
     const ritual = completeRitual(defaultMorningRitual(profile));
@@ -114,6 +131,46 @@ describe('profile lifecycle', () => {
     expect(parseProfileBackup('[]')).toBeNull();
     expect(parseProfileBackup('null')).toBeNull();
     expect(parseProfileBackup(JSON.stringify({ foo: 1 }))).toBeNull();
+  });
+
+  it('coerces string scores and drops garbage logs so XP stays numeric', () => {
+    const profile = migrateProfile({
+      onboarding: onboarding({ poisons: [] }),
+      logs: {
+        '2026-03-09': {
+          date: '2026-03-09',
+          monkScore: '70',
+          xpEarned: '100',
+          quests: [{ id: 'q1', label: 'Run', type: 'main', xp: '80', done: true }],
+        },
+        'nope': null,
+        '2026-13-40': { date: '2026-13-40', quests: [], monkScore: 0, xpEarned: 0 },
+        '2026-03-08': 'broken',
+      },
+    } as unknown as Record<string, unknown>);
+
+    expect(profile.logs['nope']).toBeUndefined();
+    expect(profile.logs['2026-03-08']).toBeUndefined();
+    expect(profile.logs['2026-13-40']).toBeUndefined();
+    expect(profile.logs['2026-03-09'].xpEarned).toBe(100);
+    expect(profile.logs['2026-03-09'].monkScore).toBe(70);
+    expect(profile.logs['2026-03-09'].quests[0].xp).toBe(80);
+
+    const today = getTodayLog(profile);
+    const updated = toggleQuest(profile, today.quests[0].id);
+    expect(typeof updated.totalXp).toBe('number');
+    expect(Number.isFinite(updated.totalXp)).toBe(true);
+    expect(updated.totalXp).toBeGreaterThanOrEqual(100);
+  });
+
+  it('does not crash when a backup day log has no quests array', () => {
+    const profile = migrateProfile({
+      onboarding: onboarding({ poisons: [] }),
+      logs: { '2026-03-10': { date: '2026-03-10', monkScore: 0, xpEarned: 0 } },
+    } as unknown as Record<string, unknown>);
+
+    expect(profile.logs['2026-03-10'].quests).toEqual([]);
+    expect(() => toggleQuest(profile, 'missing')).not.toThrow();
   });
 
   it('computes weekly stats over the last 7 days', () => {
