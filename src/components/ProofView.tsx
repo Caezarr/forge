@@ -1,7 +1,7 @@
 'use client';
 
 import { UserProfile } from '@/lib/domain/types';
-import { getConsistencyData } from '@/lib/domain/stats';
+import { getConsistencyData, getYearlyConsistency } from '@/lib/domain/stats';
 import { getMorningStats } from '@/lib/domain/morning';
 import { HeatmapGreen } from './Heatmap';
 
@@ -33,8 +33,7 @@ export default function ProofView({ profile }: Props) {
   const consistency = getConsistencyData(profile);
   const totalDays = Object.keys(profile.logs).length;
   const morning = getMorningStats(profile);
-  const daysWithScore = Object.values(profile.logs).filter((l) => l.monkScore >= 50).length;
-  const consistencyPct = totalDays > 0 ? Math.round((daysWithScore / Math.max(totalDays, 1)) * 100) : 0;
+  const consistencyPct = getYearlyConsistency(profile);
 
   const logs = Object.values(profile.logs);
   const runDays = logs.filter((l) => l.quests.some((q) => q.label.toLowerCase().includes('run') && q.done)).length;
