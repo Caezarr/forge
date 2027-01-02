@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/server/auth';
 import { db } from '@/lib/server/db/client';
 import { userProfiles, skills, questTemplates, dayLogs, questEntries } from '@/lib/server/db/schema';
+import { isDateKey } from '@/lib/domain/dates';
 import { eq, and, gte } from 'drizzle-orm';
 
 const NO_STORE = { headers: { 'Cache-Control': 'no-store' } };
-const SINCE_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
 
   const userId = session.user.id;
   const since = req.nextUrl.searchParams.get('since');
-  if (since !== null && !SINCE_DATE.test(since)) {
+  if (since !== null && !isDateKey(since)) {
     return json({ error: 'Invalid since' }, 400);
   }
 
