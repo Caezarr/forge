@@ -173,6 +173,26 @@ describe('profile lifecycle', () => {
     expect(() => toggleQuest(profile, 'missing')).not.toThrow();
   });
 
+  it('rewrites imported log dates onto their map keys so 2026/2027 cannot swap', () => {
+    const profile = migrateProfile({
+      onboarding: onboarding({ poisons: [] }),
+      logs: {
+        '2027-01-01': {
+          date: '2026-12-31',
+          quests: [],
+          monkScore: 80,
+          xpEarned: 10,
+        },
+      },
+      morningLogs: {
+        '2027-01-01': { date: '2026-12-31', quality: 90, blocks: [] },
+      },
+    } as unknown as Record<string, unknown>);
+
+    expect(profile.logs['2027-01-01'].date).toBe('2027-01-01');
+    expect(profile.morningLogs['2027-01-01'].date).toBe('2027-01-01');
+  });
+
   it('computes weekly stats over the last 7 days', () => {
     const profile = createProfile(onboarding());
     profile.logs['2026-03-10'].monkScore = 80;

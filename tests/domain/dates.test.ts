@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { addDays, calendarDaysBetween, countStreak, dateKey, isDateKey, parseDateKey, todayKey, weekdayOf } from '@/lib/domain/dates';
+import { addDays, calendarDaysBetween, countStreak, dateKey, isDateKey, parseDateKey, startOfIsoWeek, todayKey, weekdayOf } from '@/lib/domain/dates';
 
 describe('date keys', () => {
   afterEach(() => vi.useRealTimers());
@@ -55,5 +55,20 @@ describe('date keys', () => {
     expect(countStreak('2026-03-10', (key) => ok.has(key))).toBe(3);
     expect(countStreak('2026-03-09', (key) => ok.has(key))).toBe(3);
     expect(countStreak('2026-03-10', () => false)).toBe(0);
+  });
+
+  it('keeps a streak across 31 Dec 2026 into 1 Jan 2027', () => {
+    const ok = new Set(['2026-12-30', '2026-12-31', '2027-01-01']);
+    expect(countStreak('2027-01-01', (key) => ok.has(key))).toBe(3);
+    expect(countStreak('2027-01-02', (key) => ok.has(key))).toBe(3);
+    expect(addDays('2027-01-01', -1)).toBe('2026-12-31');
+  });
+
+  it('returns the Monday of the ISO week, including weeks that span 2026/2027', () => {
+    expect(startOfIsoWeek('2026-12-28')).toBe('2026-12-28'); // Monday
+    expect(startOfIsoWeek('2027-01-01')).toBe('2026-12-28'); // Friday → that Monday
+    expect(startOfIsoWeek('2027-01-03')).toBe('2026-12-28'); // Sunday
+    expect(startOfIsoWeek('2027-01-04')).toBe('2027-01-04'); // next Monday, ISO week 1
+    expect(weekdayOf(startOfIsoWeek('2026-03-10'))).toBe(1);
   });
 });

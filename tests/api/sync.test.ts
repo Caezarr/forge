@@ -123,6 +123,26 @@ describe('GET /api/sync', () => {
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'Invalid since' });
   });
+
+  it('rejects a since param that matches YYYY-MM-DD but is not a real day', async () => {
+    const leap = await GET(request('GET', { url: 'http://localhost/api/sync?since=2027-02-29' }));
+    expect(leap.status).toBe(400);
+    expect(leap.headers.get('cache-control')).toBe('no-store');
+    expect(await leap.json()).toEqual({ error: 'Invalid since' });
+
+    const overflow = await GET(request('GET', { url: 'http://localhost/api/sync?since=2026-13-40' }));
+    expect(overflow.status).toBe(400);
+    expect(await overflow.json()).toEqual({ error: 'Invalid since' });
+
+    expect(mocks.get).not.toHaveBeenCalled();
+    expect(mocks.all).not.toHaveBeenCalled();
+  });
+
+  it('accepts a real calendar since date including a leap day', async () => {
+    const res = await GET(request('GET', { url: 'http://localhost/api/sync?since=2024-02-29' }));
+    expect(res.status).toBe(200);
+    expect(mocks.get).toHaveBeenCalled();
+  });
 });
 
 describe('POST /api/sync', () => {

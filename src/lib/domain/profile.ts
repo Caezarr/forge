@@ -54,7 +54,7 @@ function migrateDayLog(raw: unknown, key: string): DayLog | null {
     : [];
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : uuid(),
-    date: typeof raw.date === 'string' && isDateKey(raw.date) ? raw.date : key,
+    date: key,
     quests,
     monkScore: finiteNumber(raw.monkScore, 0),
     xpEarned: finiteNumber(raw.xpEarned, 0),
@@ -93,7 +93,7 @@ export function migrateProfile(raw: Record<string, unknown>): UserProfile {
     const morningLogs: Record<string, MorningRitualLog> = {};
     for (const [key, raw] of Object.entries(profile.morningLogs)) {
       if (!isDateKey(key) || !isRecord(raw)) continue;
-      morningLogs[key] = raw as unknown as MorningRitualLog;
+      morningLogs[key] = { ...(raw as unknown as MorningRitualLog), date: key };
     }
     profile.morningLogs = morningLogs;
   }
