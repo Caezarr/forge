@@ -41,10 +41,23 @@ describe('yearly consistency', () => {
     });
 
     const data = getConsistencyData(profile);
-    expect(data[0]?.date).toBe('2027-01-01');
+    expect(data.map((d) => d.date)).not.toContain('2026-01-02');
     expect(data.at(-1)?.date).toBe('2027-01-02');
-    expect(data).toHaveLength(2);
-    expect(data.map((d) => d.score)).toEqual([80, 40]);
+    expect(data.find((d) => d.date === '2027-01-01')?.score).toBe(80);
+    expect(data.find((d) => d.date === '2027-01-02')?.score).toBe(40);
+  });
+
+  it('pads from the Monday of the ISO week that contains 1 Jan so columns start on Monday', () => {
+    const profile = profileWithLogs({
+      '2026-12-31': dayLog('2026-12-31', { monkScore: 90 }),
+      '2027-01-01': dayLog('2027-01-01', { monkScore: 80 }),
+    });
+
+    const data = getConsistencyData(profile);
+    // 1 Jan 2027 is Friday; that ISO week starts Monday 28 Dec 2026.
+    expect(data[0]?.date).toBe('2026-12-28');
+    expect(data).toHaveLength(6);
+    expect(data.find((d) => d.date === '2026-12-31')?.score).toBe(90);
   });
 
   it('scores "of year" over elapsed 2027 days, ignoring a full 2026 history', () => {

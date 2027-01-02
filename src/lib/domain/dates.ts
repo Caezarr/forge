@@ -58,6 +58,15 @@ export function weekdayOf(key: string): number {
 }
 
 /**
+ * Monday of the ISO week that contains `key`.
+ * ISO weeks start Monday; 1 Jan 2027 (Friday) belongs to the week of 28 Dec 2026.
+ */
+export function startOfIsoWeek(key: string): string {
+  const daysFromMonday = (weekdayOf(key) + 6) % 7;
+  return addDays(key, -daysFromMonday);
+}
+
+/**
  * Consecutive local days, ending on `endKey`, where `ok` is true.
  * If today itself is not yet a success, it is skipped so an in-progress
  * day does not break a streak that is still alive through yesterday.

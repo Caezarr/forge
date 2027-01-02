@@ -1,5 +1,5 @@
 import { UserProfile } from './types';
-import { addDays, dateKey, todayKey } from './dates';
+import { addDays, dateKey, startOfIsoWeek, todayKey } from './dates';
 
 /** Inclusive local-calendar keys from `fromKey` through `toKey`. */
 function eachDateKey(fromKey: string, toKey: string): string[] {
@@ -17,10 +17,15 @@ function currentYearStart(endKey = todayKey()): string {
   return `${endKey.slice(0, 4)}-01-01`;
 }
 
-/** One cell per local day in the current calendar year, through today. */
+/**
+ * One cell per local day in the current calendar year, through today,
+ * padded from the Monday of the ISO week that contains 1 Jan so heatmap
+ * columns line up with Monday-first labels.
+ */
 export function getConsistencyData(profile: UserProfile): { date: string; score: number }[] {
   const end = todayKey();
-  return eachDateKey(currentYearStart(end), end).map((key) => ({
+  const yearStart = currentYearStart(end);
+  return eachDateKey(startOfIsoWeek(yearStart), end).map((key) => ({
     date: key,
     score: profile.logs[key]?.monkScore ?? 0,
   }));
